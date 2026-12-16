@@ -52,6 +52,12 @@ API Key 通过 `ctx.credentials.set(name, value)` 写入 Harness 凭据（`$DSH_
 
 Host 端 HTTP 路由通过 `ctx.inject(["webServer"], scope => scope.effect(() => scope.webServer.register({ kind: "exact", path: "/dsh-usage-meter", handler })))` 注册（与官方插件一致）。**不要用一次性的 `ctx.get("webServer")`**——那会在插件比 webServer fiber 更早 apply 时拿到 `undefined` 并永远不注册，页面所有请求都落到静态 fallback 而返回 HTTP 405。
 
+## 窗口重置时的重置时间
+
+- GLM 的 5 小时窗口是**滑动窗口**（每次请求的额度在 5 小时后过期）：窗口里没有未过期消耗时，API 的 `nextResetTime` 为 `null` → host 标记 `fresh`，界面显示「已恢复 · 使用后 5 小时重置」而不是「重置时间未知」。
+- 周窗口是**下单起每 7 天的固定周期**：重置瞬间 API 可能也不给 `nextResetTime` → host 用上一次已知的周重置时间 + 7 天推导（直到未来），界面显示「预计 {time} 重置 · 剩余时间」（`resetAtDerived`）。
+- 只有 API 没给、且无法推导、窗口又非空的极端情况才保留「重置时间未知」。
+
 ## 数据
 
 `$DSH_HOME/usage-meter/state.json`：每会话水位 / 峰值、每项目累计、全程峰值、最近一次套餐读数。节流 2 s 原子写，卸载时同步落盘。

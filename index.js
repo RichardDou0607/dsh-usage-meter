@@ -39,6 +39,7 @@ import { StateStore } from "./lib/store.js";
 import {
 	GLM_HOSTS,
 	describeError,
+	withResetFallbacks,
 	fetchDeepSeekBalance,
 	fetchGlmAddOns,
 	fetchGlmQuota,
@@ -53,7 +54,7 @@ export const ROUTE = "/dsh-usage-meter";
 /** Package version reported by `inspect`. */
 export const VERSION = "1.0.0";
 /** Build stamp shared with the Client half (diagnostics only). */
-export const BUILD = "2026-12-16.03";
+export const BUILD = "2026-12-16.04";
 /** Upper bound on one request body (no images ride this route). */
 const MAX_BODY_BYTES = 64 * 1024;
 /** Stored sessions one history scan reads at most. */
@@ -444,7 +445,9 @@ export function apply(ctx, config) {
 			tasks.push(
 				fetchGlmQuota({ key: glmKey, host: GLM_HOSTS[cfg.glm.region], type: cfg.glm.planType }).then(
 						(data) => {
-							q.glm = data;
+							// The monitor omits nextResetTime when a window rolls over; keep
+							// a usable reset time (weekly cycle) / "restored" state (5h).
+							q.glm = { ...data, windows: withResetFallbacks(data.windows, q.glm?.windows ?? [], Date.now()) };
 							q.glmAt = Date.now();
 						},
 						(error) => {

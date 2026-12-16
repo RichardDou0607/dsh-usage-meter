@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
 		const { createPortal } = require("react-dom");
 		const h = React.createElement;
 
-		const BUILD = "2026-12-16.03";
+		const BUILD = "2026-12-16.04";
 		const NS = "usage-meter";
 		const ROUTE = "/dsh-usage-meter";
 		const POLL_MS = 20000;
@@ -311,6 +311,9 @@ button.dum-pill{cursor:pointer}
 			"quota.window.other": "其他限制",
 			"quota.usedOf": "{used} / {total}",
 			"quota.resetAt": "{time} 重置",
+			"quota.resetAtEstimate": "预计 {time} 重置",
+			"quota.resetRolling": "已恢复 · 使用后 5 小时重置",
+			"quota.resetRestored": "已恢复",
 			"quota.resetUnknown": "重置时间未知",
 			"quota.notConfigured": "未配置 Key（{ref}）",
 			"quota.fromEnv": "Key 来自启动环境变量 {ref}；要移除请在启动环境中删除",
@@ -453,6 +456,9 @@ button.dum-pill{cursor:pointer}
 			"quota.window.other": "Other limit",
 			"quota.usedOf": "{used} / {total}",
 			"quota.resetAt": "resets {time}",
+			"quota.resetAtEstimate": "expected to reset {time}",
+			"quota.resetRolling": "restored · resets 5 h after use",
+			"quota.resetRestored": "restored",
 			"quota.resetUnknown": "reset time unknown",
 			"quota.notConfigured": "No key set ({ref})",
 			"quota.fromEnv": "Key comes from the launching environment ({ref}); remove it there to clear it",
@@ -1213,10 +1219,22 @@ button.dum-pill{cursor:pointer}
 			return fill(activeTable()["quota.sectionTitle"]);
 		}
 
+		/**
+		 * Reset line for one window. The monitor omits nextResetTime when a window
+		 * rolls over: the weekly one is derived from the last cycle (resetAtDerived),
+		 * the 5-hour sliding window is simply restored (fresh) — both should never
+		 * surface the generic "reset time unknown".
+		 */
+		function resetTextOf(w, tr) {
+			if (typeof w.resetAt === "number") return fill(tr(w.resetAtDerived === true ? "quota.resetAtEstimate" : "quota.resetAt"), { time: fmtTime(w.resetAt) }) + " · " + fmtDuration(w.resetAt - Date.now(), tr);
+			if (w.fresh === true) return w.kind === "5h" ? tr("quota.resetRolling") : tr("quota.resetRestored");
+			return tr("quota.resetUnknown");
+		}
+
 		/** One plan window as an item NESTED under the plan group (no row contract): label · bar · percentage, used/total and reset time underneath. */
 		function WindowItem({ window: w, tr }) {
 			const title = w.kind === "5h" ? tr("quota.window.5h") : w.kind === "week" ? tr("quota.window.week") : tr("quota.window.other");
-			const resetText = w.resetAt === null ? tr("quota.resetUnknown") : fill(tr("quota.resetAt"), { time: fmtTime(w.resetAt) }) + " · " + fmtDuration(w.resetAt - Date.now(), tr);
+			const resetText = resetTextOf(w, tr);
 			return h(
 				"div",
 				{ className: "dum-secItem", "data-usage-meter-window": w.kind },
@@ -1353,7 +1371,7 @@ button.dum-pill{cursor:pointer}
 				} else if (glm.data && Array.isArray(glm.data.windows)) {
 					for (const window of glm.data.windows) {
 						const title = window.kind === "5h" ? tr("quota.window.5h") : window.kind === "week" ? tr("quota.window.week") : tr("quota.window.other");
-						const resetText = window.resetAt === null ? tr("quota.resetUnknown") : fill(tr("quota.resetAt"), { time: fmtTime(window.resetAt) }) + " · " + fmtDuration(window.resetAt - Date.now(), tr);
+						const resetText = resetTextOf(window, tr);
 						body.push(
 							h(
 								"div",

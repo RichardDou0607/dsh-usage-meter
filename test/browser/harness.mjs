@@ -24,6 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { totalTokens } from "../../lib/fold.js";
+import { withResetFallbacks } from "../../lib/quota.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..", "..");
@@ -71,6 +72,9 @@ function snapshot() {
 	const cwd = r.cwd ?? os.homedir();
 	const p = s.projects[cwd] ?? { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, requests: 0, sessions: {}, firstAt: null, lastAt: null, scannedAt: null };
 	const q = s.quota ?? {};
+	// Same fallback the Host applies to the parsed windows (the monitor omits
+	// nextResetTime when a window rolls over).
+	const glmData = q.glm && Array.isArray(q.glm.windows) ? { ...q.glm, windows: withResetFallbacks(q.glm.windows, q.glm.windows, Date.now()) } : (q.glm ?? null);
 	return {
 		sessionId,
 		snapshot: {
@@ -208,6 +212,14 @@ html,body{height:100%}body{background:#1b1b1d;color:#ececec;font:13px/20px -appl
     log("bundle BUILD=" + um.BUILD + " inject=" + JSON.stringify(um.inject));
 
     const MOCK = ${JSON.stringify(mock)};
+    // ?weeknull=1 simulates the weekly rollover the Host reports as derived, and
+    // the 5-hour sliding window with no pending reset (fresh).
+    if (params.get("weeknull")) {
+      for (const w of MOCK.snapshot.quota.glm.data.windows) {
+        if (w.kind === "week") { w.resetAt = Date.now() + 3 * 86400000; w.resetAtDerived = true; }
+        if (w.kind === "5h") { w.resetAt = null; w.used = 0; w.fresh = true; w.percentage = 0; }
+      }
+    }
     // ?auto=<seconds> shortens the section's automatic refresh so a test can watch it tick.
     if (params.get("auto")) MOCK.snapshot.quota.autoRefreshSeconds = Number(params.get("auto"));
     // ?packs=none renders the "no booster pack" branch.

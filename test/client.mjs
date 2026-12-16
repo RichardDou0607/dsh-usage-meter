@@ -105,7 +105,7 @@ test("every locale key the section and dialog render exists in both tables, and 
 	const en = materialize("en-US").translator(undefined);
 	const keys = [
 		"quota.sectionTitle", "quota.loadingShort", "quota.manage", "quota.configure", "quota.title", "quota.glm", "quota.deepseek",
-		"quota.window.5h", "quota.window.week", "quota.window.other", "quota.usedOf", "quota.resetAt", "quota.resetUnknown",
+		"quota.window.5h", "quota.window.week", "quota.window.other", "quota.usedOf", "quota.resetAt", "quota.resetAtEstimate", "quota.resetRolling", "quota.resetRestored", "quota.resetUnknown",
 		"quota.notConfigured", "quota.disabled", "quota.refresh", "quota.refreshing", "quota.fetchedAt", "quota.autoEvery", "quota.stale", "quota.error",
 		"quota.granted", "quota.toppedUp", "quota.unavailable", "quota.noPlan", "quota.region.cn", "quota.region.intl", "common.unavailable",
 		"addon.resetCard", "addon.resetCard.5h", "addon.resetCard.week", "addon.count", "addon.nearest", "addon.noneAvailable",

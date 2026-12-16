@@ -36,6 +36,7 @@ import {
 	parseDeepSeekBalance,
 	parseGlmBoosterOrders,
 	parseGlmBoosterRemaining,
+	withResetFallbacks,
 	parseGlmQuota,
 	parseGlmResetCards,
 	parseGlmUsageActivity,
@@ -695,4 +696,29 @@ test("apply asks for sessionData through ctx.inject and backfills history once i
 		else process.env.DSH_HOME = previousHome;
 		fs.rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test("withResetFallbacks derives the weekly reset from the last cycle and marks an empty 5h window as restored", () => {
+	const now = Date.UTC(2026, 11, 16, 12, 0, 0);
+	const week = (resetAt) => ({ kind: "week", type: "CREDIT_LIMIT", unit: 6, used: 0, total: 140000, percentage: 0, resetAt });
+	const five = (used, resetAt) => ({ kind: "5h", type: "CREDIT_LIMIT", unit: 3, used, total: 28000, percentage: 0, resetAt });
+	// Weekly rollover: the API sends no nextResetTime; the previous cycle anchors the next.
+	const derived = withResetFallbacks([week(null)], [week(now - 10 * 86_400_000)], now);
+	assert.equal(derived[0].resetAt, now - 3 * 86_400_000 + 7 * 86_400_000, "advanced by whole 7-day cycles past now");
+	assert.equal(derived[0].resetAtDerived, true);
+	// A reset time the API reported is never touched.
+	const kept = withResetFallbacks([week(now + 1000)], [week(now - 10 * 86_400_000)], now);
+	assert.equal(kept[0].resetAt, now + 1000);
+	assert.equal(kept[0].resetAtDerived, undefined);
+	// 5h sliding window with no pending reset: empty => fresh; used => untouched (no fabricated time).
+	const empty = withResetFallbacks([five(0, null)], [], now);
+	assert.equal(empty[0].resetAt, null);
+	assert.equal(empty[0].fresh, true);
+	const busy = withResetFallbacks([five(500, null)], [], now);
+	assert.equal(busy[0].fresh, undefined);
+	// Empty weekly window without any anchor still says restored rather than unknown.
+	const noAnchor = withResetFallbacks([week(null)], [], now);
+	assert.equal(noAnchor[0].fresh, true);
+	assert.equal(noAnchor[0].resetAt, null);
+	assert.deepEqual(withResetFallbacks(undefined, undefined, now), []);
 });
